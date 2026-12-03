@@ -1,0 +1,122 @@
+{
+  "name": "getyoutubetranscript",
+  "label": "GetYouTubeTranscript",
+  "description": "YouTube transcripts with optional timestamps, YouTube search, and channel video listings.",
+  "icon": "",
+  "hosts": [
+    "getyoutubetranscript.com"
+  ],
+  "baseUrl": "https://getyoutubetranscript.com/api/v1",
+  "upstream": {
+    "package": "@tubeagentkit/piece-getyoutubetranscript",
+    "version": "0.1.0"
+  },
+  "credential": {
+    "fields": {
+      "token": {
+        "label": "API Key",
+        "description": "\nSign up at [GetYouTubeTranscript](https://getyoutubetranscript.com) and create an API key in the [dashboard](https://getyoutubetranscript.com/dashboard).\n",
+        "secret": true,
+        "required": true
+      }
+    },
+    "headers": {
+      "Authorization": "Bearer {{credential.token}}"
+    }
+  },
+  "actions": {
+    "get_transcript": {
+      "label": "Get Transcript",
+      "description": "Gets the transcript of a YouTube video, optionally with per-line timestamps.",
+      "inputs": {
+        "video": {
+          "label": "YouTube Video URL or ID",
+          "description": "A watch, youtu.be, Shorts, or live URL, or the 11-character video ID.",
+          "required": true
+        },
+        "language": {
+          "label": "Language",
+          "description": "Caption language code, e.g. 'en' or 'es'. Defaults to 'en'."
+        },
+        "timestamps": {
+          "label": "Include Timestamps",
+          "description": "Also return segments: one {start, duration, text} per caption line, times in seconds.",
+          "type": "boolean",
+          "defaultValue": "false"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://getyoutubetranscript.com/api/v1/transcript",
+        "query": {
+          "v": "{{video}}",
+          "language": "{{language}}",
+          "timestamps": "{{timestamps}}"
+        }
+      },
+      "beforeRequest": "if (String(inputs.timestamps) !== 'true') delete request.query.timestamps;\nreturn request;",
+      "afterResponse": "if (!response || response.success !== true || response.data === undefined) throw new Error('GetYouTubeTranscript API error: ' + ((response && response.message) || 'unexpected response'));\nreturn response.data;"
+    },
+    "search_youtube": {
+      "label": "Search YouTube",
+      "description": "Searches YouTube for videos or channels.",
+      "inputs": {
+        "query": {
+          "label": "Query",
+          "description": "What to search for.",
+          "required": true
+        },
+        "type": {
+          "label": "Result Type",
+          "type": "select",
+          "defaultValue": "video",
+          "options": [
+            {
+              "value": "video",
+              "label": "Videos"
+            },
+            {
+              "value": "channel",
+              "label": "Channels"
+            }
+          ]
+        },
+        "pageToken": {
+          "label": "Page Token",
+          "description": "The continuation token from a previous search, to get the next page."
+        }
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://getyoutubetranscript.com/api/v1/search"
+      },
+      "beforeRequest": "var form = (text) => encodeURIComponent(String(text)).replace(/[!'()~]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()).replace(/%20/g, '+');\nvar query = [['q', inputs.query], ['type', inputs.type], ['page_token', inputs.pageToken]].filter(([, value]) => value !== undefined && value !== null && value !== '').map(([key, value]) => key + '=' + form(value));\nif (query.length) request.url = request.url + '?' + query.join('&');\nreturn request;",
+      "afterResponse": "if (!response || response.success !== true || response.data === undefined) throw new Error('GetYouTubeTranscript API error: ' + ((response && response.message) || 'unexpected response'));\nreturn response.data;"
+    },
+    "list_channel_videos": {
+      "label": "List Channel Videos",
+      "description": "Lists a YouTube channel's videos, newest first, one page at a time.",
+      "inputs": {
+        "channel": {
+          "label": "Channel",
+          "description": "Channel @handle, channel URL, or channel ID (UC...). Required unless a continuation token is given."
+        },
+        "continuation": {
+          "label": "Continuation Token",
+          "description": "The continuation token from a previous page, to get the next page."
+        }
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://getyoutubetranscript.com/api/v1/channel/videos",
+        "query": {
+          "channel": "{{channel}}",
+          "continuation": "{{continuation}}"
+        }
+      },
+      "beforeRequest": "if (!inputs.channel && !inputs.continuation) throw new Error('Provide a channel for the first page, or a continuation token for later pages.');\nif (inputs.continuation) delete request.query.channel;\nreturn request;",
+      "afterResponse": "if (!response || response.success !== true || response.data === undefined) throw new Error('GetYouTubeTranscript API error: ' + ((response && response.message) || 'unexpected response'));\nreturn response.data;"
+    }
+  },
+  "triggers": {}
+}
